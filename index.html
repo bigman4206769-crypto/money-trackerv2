@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Money Tracker</title>
+<style>
+  :root {
+    --bg:#0f0f0f; --surface:#1a1a1a; --card:#222; --border:rgba(255,255,255,0.08);
+    --border-hi:rgba(255,255,255,0.15); --text:#f0f0f0; --t2:#999; --t3:#555;
+    --green:#1DB974; --green-d:rgba(29,185,116,0.12);
+    --red:#E25454; --red-d:rgba(226,84,84,0.12);
+    --blue:#4B9EFF; --blue-d:rgba(75,158,255,0.12);
+    --amber:#F0A030; --amber-d:rgba(240,160,48,0.15);
+    --purple:#9B87F5; --purple-d:rgba(155,135,245,0.12);
+    --orange:#FF7043; --orange-d:rgba(255,112,67,0.12);
+    --r:12px; --rs:8px; --rp:99px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{background:var(--bg);}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--text);min-height:100vh;}
+
+  /* Loading */
+  #loadingScreen{display:flex;align-items:center;justify-content:center;min-height:100vh;flex-direction:column;gap:16px;padding:30px;}
+  .spinner{width:32px;height:32px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin 0.8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loadingScreen p{font-size:14px;color:var(--t2);}
+  #loadingError{display:none;text-align:center;}
+  #loadingError h2{font-size:18px;font-weight:700;margin-bottom:10px;color:var(--red);}
+  #loadingError p{font-size:14px;color:var(--t2);line-height:1.6;margin-bottom:8px;}
+  #loadingError code{font-size:12px;color:var(--amber);background:var(--card);padding:4px 8px;border-radius:6px;display:inline-block;margin:4px 0;word-break:break-all;}
+  .retry-btn{margin-top:16px;padding:12px 24px;background:var(--blue);border:none;border-radius:var(--r);color:#fff;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;}
+  .retry-btn:active{opacity:0.8;}
+
+  /* Login */
+  #loginScreen{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:40px 20px;text-align:center;}
+  .login-logo{font-size:56px;margin-bottom:20px;}
+  .login-title{font-size:28px;font-weight:700;letter-spacing:-0.5px;margin-bottom:8px;}
+  .login-sub{font-size:15px;color:var(--t2);margin-bottom:44px;line-height:1.6;}
+  .google-btn{display:flex;align-items:center;gap:12px;padding:15px 28px;background:#fff;border:none;border-radius:var(--r);cursor:pointer;font-size:15px;font-weight:600;color:#1f1f1f;font-family:inherit;}
+  .google-btn:active{opacity:0.8;}
+  .google-btn svg{width:20px;height:20px;flex-shrink:0;}
+  #loginError{color:var(--red);font-size:13px;margin-top:16px;display:none;}
+  .login-note{font-size:12px;color:var(--t3);margin-top:20px;}
+
+  /* App */
+  #appScreen{display:none;max-width:480px;margin:0 auto;}
+  .top-bar{padding:52px 20px 14px;background:var(--bg);position:sticky;top:0;z-index:10;border-bottom:1px solid var(--border);display:flex;align-items:flex-end;justify-content:space-between;gap:12px;}
+  .top-bar h1{font-size:20px;font-weight:700;letter-spacing:-0.3px;}
+  .top-bar p{font-size:13px;color:var(--t2);margin-top:2px;}
+  .avatar{width:34px;height:34px;border-radius:50%;background:var(--surface);border:1px solid var(--border);overflow:hidden;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;}
+  .avatar img{width:100%;height:100%;object-fit:cover;}
+
+  #userMenu{display:none;position:fixed;top:100px;right:16px;z-index:200;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:8px;min-width:180px;box-shadow:0 8px 32px rgba(0,0,0,0.5);}
+  #userMenu.open{display:block;}
+  .menu-name{font-size:13px;color:var(--t2);padding:8px 10px;border-bottom:1px solid var(--border);margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .menu-btn{width:100%;padding:10px;background:none;border:none;border-radius:var(--rs);color:var(--red);font-size:14px;font-weight:500;cursor:pointer;text-align:left;font-family:inherit;}
+  .menu-btn:active{background:var(--red-d);}
+
+  .month-nav{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;}
+  .month-btn{width:36px;height:36px;border-radius:var(--rs);border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .month-btn:active{opacity:0.6;}
+  .month-label{font-size:16px;font-weight:600;}
+
+  .summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 20px 16px;}
+  .stat{background:var(--surface);border-radius:var(--r);padding:14px 16px;}
+  .stat-label{font-size:11px;color:var(--t2);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px;}
+  .stat-val{font-size:22px;font-weight:700;letter-spacing:-0.5px;}
+  .c-green{color:var(--green);} .c-red{color:var(--red);} .c-blue{color:var(--blue);} .c-amber{color:var(--amber);}
+
+  /* Savings rate bar */
+  .savings-wrap{padding:0 20px 20px;}
+  .savings-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
+  .savings-label{font-size:13px;color:var(--t2);}
+  .savings-rate{font-size:20px;font-weight:700;color:var(--green);}
+  .savings-rate.bad{color:var(--red);}
+  .bar-track{height:8px;background:var(--surface);border-radius:var(--rp);overflow:hidden;}
+  .bar-fill{height:100%;border-radius:var(--rp);transition:width 0.5s ease,background 0.3s;}
+  .savings-caption{font-size:12px;color:var(--t3);margin-top:6px;}
+
+  /* Emergency fund */
+  .fund-card{margin:0 20px 20px;background:var(--surface);border-radius:var(--r);padding:16px;border:1px solid var(--border);}
+  .fund-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
+  .fund-title{font-size:13px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:0.5px;}
+  .fund-add-btn{font-size:12px;font-weight:600;color:var(--orange);background:var(--orange-d);border:none;border-radius:var(--rp);padding:4px 12px;cursor:pointer;font-family:inherit;}
+  .fund-add-btn:active{opacity:0.7;}
+  .fund-note{font-size:11px;color:var(--t3);margin-bottom:14px;}
+  .fund-amounts{display:flex;gap:10px;margin-bottom:12px;}
+  .fund-stat{flex:1;}
+  .fund-stat-label{font-size:11px;color:var(--t3);margin-bottom:2px;}
+  .fund-stat-val{font-size:18px;font-weight:700;}
+  .fund-bar-track{height:6px;background:var(--card);border-radius:var(--rp);overflow:hidden;margin-bottom:10px;}
+  .fund-bar-fill{height:100%;border-radius:var(--rp);transition:width 0.4s ease,background 0.3s;}
+  .fund-items{display:flex;flex-direction:column;gap:6px;}
+  .fund-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card);border-radius:var(--rs);}
+  .fund-item-icon{font-size:14px;flex-shrink:0;}
+  .fund-item-body{flex:1;min-width:0;}
+  .fund-item-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .fund-item-meta{font-size:11px;color:var(--t2);margin-top:1px;}
+  .fund-item-amount{font-size:14px;font-weight:600;flex-shrink:0;}
+  .fund-del{width:26px;height:26px;border-radius:50%;border:1px solid var(--border);background:none;color:var(--t3);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .fund-del:active{background:var(--red-d);color:var(--red);border-color:var(--red);}
+  .fund-empty{font-size:13px;color:var(--t3);text-align:center;padding:10px 0 2px;}
+  .auto-tag{font-size:10px;font-weight:600;background:var(--purple-d);color:var(--purple);padding:1px 6px;border-radius:var(--rp);margin-left:4px;}
+
+  .divider{height:1px;background:var(--border);margin:0 20px 24px;}
+
+  .section{padding:0 20px;margin-bottom:24px;}
+  .sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .sec-title{font-size:13px;font-weight:600;color:var(--t2);text-transform:uppercase;letter-spacing:0.5px;}
+  .add-btn{font-size:13px;font-weight:600;color:var(--blue);background:var(--blue-d);border:none;border-radius:var(--rp);padding:5px 14px;cursor:pointer;font-family:inherit;}
+  .add-btn:active{opacity:0.7;}
+
+  .item-list{display:flex;flex-direction:column;gap:8px;}
+  .item{display:flex;align-items:center;gap:12px;padding:14px;background:var(--card);border-radius:var(--r);border:1px solid var(--border);}
+  .item.warn{border-color:var(--amber);}
+  .item.danger{border-color:var(--red);}
+  .item-icon{width:38px;height:38px;border-radius:var(--rs);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+  .ig{background:var(--green-d);} .ip{background:var(--purple-d);} .ib{background:var(--blue-d);}
+  .item-body{flex:1;min-width:0;}
+  .item-name{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .item-sub{font-size:12px;color:var(--t2);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:var(--rp);}
+  .b-ok{background:rgba(29,185,116,0.2);color:var(--green);}
+  .b-warn{background:rgba(240,160,48,0.2);color:var(--amber);}
+  .b-danger{background:rgba(226,84,84,0.2);color:var(--red);}
+  .item-right{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .item-amount{font-size:15px;font-weight:700;}
+  .del-btn{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:none;color:var(--t3);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .del-btn:active{background:var(--red-d);color:var(--red);border-color:var(--red);}
+  .empty{text-align:center;padding:24px;font-size:14px;color:var(--t3);background:var(--surface);border-radius:var(--r);}
+  .sync-note{text-align:center;font-size:11px;color:var(--t3);padding:8px 0 100px;}
+
+  /* Modal */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:300;align-items:flex-end;justify-content:center;}
+  .overlay.open{display:flex;}
+  .sheet{background:var(--surface);border-radius:20px 20px 0 0;padding:8px 20px 44px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;}
+  .sheet-handle{width:36px;height:4px;background:var(--border-hi);border-radius:var(--rp);margin:8px auto 20px;}
+  .sheet h2{font-size:18px;font-weight:700;margin-bottom:6px;}
+  .sheet-sub{font-size:13px;color:var(--t2);margin-bottom:20px;}
+  .field{margin-bottom:16px;}
+  .field label{font-size:13px;color:var(--t2);display:block;margin-bottom:6px;font-weight:500;}
+  .field input,.field select{width:100%;background:var(--card);border:1px solid var(--border);border-radius:var(--rs);color:var(--text);font-size:16px;padding:12px 14px;outline:none;-webkit-appearance:none;font-family:inherit;}
+  .field input:focus,.field select:focus{border-color:var(--blue);}
+  .field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23999' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px;}
+  .field input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(0.6);}
+  .freq-row{display:flex;gap:8px;flex-wrap:wrap;}
+  .freq-btn{flex:1;min-width:0;padding:10px 6px;background:var(--card);border:1px solid var(--border);border-radius:var(--rs);color:var(--t2);font-size:13px;font-weight:500;cursor:pointer;text-align:center;font-family:inherit;}
+  .freq-btn.active{background:var(--blue-d);border-color:var(--blue);color:var(--blue);}
+  .sheet-actions{display:flex;gap:10px;margin-top:20px;}
+  .btn-cancel{flex:1;padding:14px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);color:var(--t2);font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;}
+  .btn-save{flex:2;padding:14px;background:var(--blue);border:none;border-radius:var(--r);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;}
+  .btn-cancel:active,.btn-save:active{opacity:0.8;}
+
+  /* Toast */
+  .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:12px 20px;font-size:14px;color:var(--text);opacity:0;transition:opacity 0.3s,transform 0.3s;z-index:999;white-space:nowrap;pointer-events:none;max-width:90vw;text-align:center;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<div id="loadingScreen">
+  <div id="loadingSpinner" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+    <div class="spinner"></div>
+    <p>Signing you in...</p>
+  </div>
+  <div id="loadingError" style="display:none;text-align:center;padding:0 10px;">
+    <div style="font-size:40px;margin-bottom:16px;">⚠️</div>
+    <div style="font-size:18px;font-weight:700;color:var(--red);margin-bottom:10px;">Can't connect to Firebase</div>
+    <div style="font-size:14px;color:var(--t2);line-height:1.7;margin-bottom:16px;">
+      Your domain is probably not authorized.<br>Go to Firebase Console and add:
+    </div>
+    <div style="font-size:12px;color:var(--amber);background:var(--card);padding:10px 14px;border-radius:8px;margin-bottom:16px;word-break:break-all;">bigman4206769-crypto.github.io</div>
+    <div style="font-size:13px;color:var(--t3);margin-bottom:20px;">Authentication → Settings → Authorized domains → Add domain</div>
+    <button onclick="location.reload()" style="padding:13px 28px;background:var(--blue);border:none;border-radius:var(--r);color:#fff;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;">Try again</button>
+  </div>
+</div>
+
+<div id="loginScreen">
+  <div class="login-logo">💰</div>
+  <div class="login-title">Money Tracker</div>
+  <div class="login-sub">Track your income, subscriptions,<br>and groceries — all in one place.</div>
+  <button class="google-btn" id="googleSignInBtn">
+    <svg viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+    Continue with Google
+  </button>
+  <div id="loginError">Sign-in failed. Please try again.</div>
+  <div class="login-note">Your data is private and only visible to you.</div>
+</div>
+
+<div id="appScreen">
+  <div class="top-bar">
+    <div>
+      <h1>Money Tracker</h1>
+      <p id="headerSub"></p>
+    </div>
+    <div class="avatar" id="avatarBtn"><span id="avatarInitial">A</span></div>
+  </div>
+  <div id="userMenu">
+    <div class="menu-name" id="menuName"></div>
+    <button class="menu-btn" id="signOutBtn">Sign out</button>
+  </div>
+
+  <div class="month-nav">
+    <button class="month-btn" id="prevMonth">&#8592;</button>
+    <span class="month-label" id="monthLabel"></span>
+    <button class="month-btn" id="nextMonth">&#8594;</button>
+  </div>
+
+  <div class="summary">
+    <div class="stat"><div class="stat-label">Money in</div><div class="stat-val c-green" id="statIn">$0.00</div></div>
+    <div class="stat"><div class="stat-label">Total spent</div><div class="stat-val c-red" id="statOut">$0.00</div></div>
+    <div class="stat"><div class="stat-label">Saved</div><div class="stat-val c-blue" id="statSaved">$0.00</div></div>
+    <div class="stat"><div class="stat-label">Remaining</div><div class="stat-val" id="statLeft">$0.00</div></div>
+  </div>
+
+  <div class="savings-wrap">
+    <div class="savings-header">
+      <span class="savings-label">Savings rate</span>
+      <span class="savings-rate" id="savingsRate">—</span>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+    <div class="savings-caption" id="savingsCaption">Add your income to see your savings rate</div>
+  </div>
+
+  <!-- Emergency Fund -->
+  <div class="fund-card">
+    <div class="fund-header">
+      <span class="fund-title">🛡️ Emergency Fund</span>
+      <button class="fund-add-btn" id="addFundBtn">+ Log spend</button>
+    </div>
+    <div class="fund-note">$150 / month · resets every month · for emergencies only</div>
+    <div class="fund-amounts">
+      <div class="fund-stat"><div class="fund-stat-label">Used</div><div class="fund-stat-val c-red" id="fundUsed">$0.00</div></div>
+      <div class="fund-stat"><div class="fund-stat-label">Remaining</div><div class="fund-stat-val c-green" id="fundLeft">$150.00</div></div>
+      <div class="fund-stat"><div class="fund-stat-label">Pool</div><div class="fund-stat-val" style="color:var(--t2)">$150.00</div></div>
+    </div>
+    <div class="fund-bar-track"><div class="fund-bar-fill" id="fundBarFill" style="width:0%;background:var(--green)"></div></div>
+    <div class="fund-items" id="fundItems"></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section">
+    <div class="sec-head"><span class="sec-title">Money in</span><button class="add-btn" id="addIncome">+ Add</button></div>
+    <div class="item-list" id="incomeList"></div>
+  </div>
+
+  <div class="section">
+    <div class="sec-head"><span class="sec-title">Subscriptions</span><button class="add-btn" id="addSub">+ Add</button></div>
+    <div class="item-list" id="subList"></div>
+  </div>
+
+  <div class="section">
+    <div class="sec-head"><span class="sec-title">Groceries</span><button class="add-btn" id="addGrocery">+ Add</button></div>
+    <div class="item-list" id="grocList"></div>
+  </div>
+
+  <div class="sync-note">Synced with Firebase ☁️</div>
+</div>
+
+<!-- Modal -->
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h2 id="sheetTitle">Add</h2>
+    <div class="sheet-sub" id="sheetSub" style="display:none"></div>
+    <div class="field"><label>Name</label><input type="text" id="fName" autocomplete="off"/></div>
+    <div class="field"><label>Amount (CAD $)</label><input type="number" id="fAmount" placeholder="0.00" step="0.01" min="0" inputmode="decimal"/></div>
+    <!-- Income -->
+    <div id="incomeBlock">
+      <div class="field"><label>Source</label>
+        <select id="fSource"><option value="job">Job / work</option><option value="freelance">Freelance / side hustle</option><option value="gift">Gift / family</option><option value="other">Other</option></select>
+      </div>
+      <div class="field"><label>Date received</label><input type="date" id="fIncomeDate"/></div>
+    </div>
+    <!-- Sub -->
+    <div id="subBlock" style="display:none">
+      <div class="field"><label>Billing frequency</label>
+        <div class="freq-row" id="freqRow">
+          <button class="freq-btn active" data-freq="monthly">Monthly</button>
+          <button class="freq-btn" data-freq="3months">Every 3 months</button>
+          <button class="freq-btn" data-freq="yearly">Yearly</button>
+        </div>
+      </div>
+      <div class="field"><label>Next due date <span style="color:var(--t3);font-weight:400;">(when you pay next)</span></label><input type="date" id="fDue"/></div>
+      <div class="field"><label>Notes (optional)</label><input type="text" id="fNote" autocomplete="off"/></div>
+    </div>
+    <!-- Grocery -->
+    <div id="grocBlock" style="display:none">
+      <div class="field"><label>Store / description</label><input type="text" id="fStore" autocomplete="off"/></div>
+      <div class="field"><label>Date</label><input type="date" id="fGrocDate"/></div>
+    </div>
+    <!-- Fund spend -->
+    <div id="fundBlock" style="display:none">
+      <div class="field"><label>Date</label><input type="date" id="fFundDate"/></div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn-cancel" id="cancelBtn">Cancel</button>
+      <button class="btn-save" id="saveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut as fbSignOut, onAuthStateChanged }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, getDocs }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+const app = initializeApp({
+  apiKey: "AIzaSyBpCPnxh1jbgtuwekwwx2BMNVKY7JuUUlY",
+  authDomain: "personal-money-tracker-35761.firebaseapp.com",
+  projectId: "personal-money-tracker-35761",
+  storageBucket: "personal-money-tracker-35761.firebasestorage.app",
+  messagingSenderId: "470991358232",
+  appId: "1:470991358232:web:b2847d205ac26165ce366d"
+});
+
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const FUND_TOTAL = 150;
+const nowDate = new Date();
+let vY = nowDate.getFullYear(), vM = nowDate.getMonth();
+let modalType = 'income';
+let selFreq = 'monthly';
+let currentUser = null;
+let unsubs = [];
+let data = { income:[], subs:[], groceries:[], fund:[] };
+let autoDeductDone = false; // run once per session after data loads
+
+// ─────────────────────────────────────────
+// AUTH
+// ─────────────────────────────────────────
+// Show error if Firebase doesn't respond in 8 seconds
+const authTimeout = setTimeout(() => {
+  document.getElementById('loadingSpinner').style.display = 'none';
+  document.getElementById('loadingError').style.display = 'block';
+}, 8000);
+
+onAuthStateChanged(auth, user => {
+  clearTimeout(authTimeout);
+  document.getElementById('loadingScreen').style.display = 'none';
+  if (user) {
+    currentUser = user;
+    showApp(user);
+    listen(user.uid);
+  } else {
+    currentUser = null;
+    unsubs.forEach(u => u()); unsubs = [];
+    data = { income:[], subs:[], groceries:[], fund:[] };
+    document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('loginScreen').style.display = 'flex';
+  }
+});
+
+document.getElementById('googleSignInBtn').onclick = async () => {
+  try { await signInWithPopup(auth, provider); }
+  catch(e) { document.getElementById('loginError').style.display = 'block'; }
+};
+document.getElementById('signOutBtn').onclick = async () => { closeMenu(); await fbSignOut(auth); };
+
+function showApp(user) {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  const name = user.displayName || user.email || 'You';
+  document.getElementById('menuName').textContent = name;
+  const initials = name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const av = document.getElementById('avatarBtn');
+  av.innerHTML = user.photoURL
+    ? `<img src="${user.photoURL}" alt="" referrerpolicy="no-referrer">`
+    : `<span>${initials}</span>`;
+}
+
+// ─────────────────────────────────────────
+// FIRESTORE
+// ─────────────────────────────────────────
+function userCol(col) { return collection(db, 'users', currentUser.uid, col); }
+
+function listen(uid) {
+  unsubs.forEach(u => u()); unsubs = [];
+  let loaded = 0;
+  ['income','subs','groceries','fund'].forEach(col => {
+    unsubs.push(onSnapshot(collection(db, 'users', uid, col), snap => {
+      data[col] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      loaded++;
+      // After all 4 collections load for the first time, run auto-deduct
+      if (loaded >= 4 && !autoDeductDone) {
+        autoDeductDone = true;
+        runAutoDeduct();
+      }
+      render();
+    }));
+  });
+}
+
+async function addEntry(col, obj) {
+  if (!currentUser) return;
+  return await addDoc(userCol(col), { ...obj, createdAt: Date.now() });
+}
+async function updateEntry(col, id, obj) {
+  if (!currentUser) return;
+  await updateDoc(doc(db, 'users', currentUser.uid, col, id), obj);
+}
+async function delEntry(col, id) {
+  if (!currentUser) return;
+  await deleteDoc(doc(db, 'users', currentUser.uid, col, id));
+}
+
+// ─────────────────────────────────────────
+// AUTO-DEDUCT LOGIC
+// ─────────────────────────────────────────
+// For each subscription with a due date that has passed:
+//   - Calculate the monthly deduction amount based on frequency
+//   - Log it to the fund for the correct month
+//   - Bump the due date forward
+// We track which deductions have been made via sub.lastDeductedMonth to avoid double-deducting.
+
+function addMonths(dateStr, n) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setMonth(d.getMonth() + n);
+  return d.toISOString().slice(0,10);
+}
+
+function freqMonths(freq) {
+  if (freq === '3months') return 3;
+  if (freq === 'yearly') return 12;
+  return 1; // monthly
+}
+
+// Monthly cost of a subscription (what comes out each month from the fund)
+function monthlyDeduction(sub) {
+  const freq = sub.freq || 'monthly';
+  if (freq === '3months') return sub.amount / 3;
+  if (freq === 'yearly') return sub.amount / 12;
+  return sub.amount;
+}
+
+async function runAutoDeduct() {
+  if (!currentUser) return;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const todayStr = today.toISOString().slice(0,10);
+  const thisMk = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`;
+
+  let deductedNames = [];
+
+  for (const sub of data.subs) {
+    if (!sub.due) continue;
+    const dueDate = new Date(sub.due + 'T00:00:00');
+    if (dueDate > today) continue; // not due yet
+
+    // Check if we already auto-deducted for this month
+    if (sub.lastDeductedMonth === thisMk) continue;
+
+    // Log the deduction to the fund for the month the due date falls in
+    const dueMk = sub.due.slice(0,7);
+    const amount = parseFloat(monthlyDeduction(sub).toFixed(2));
+
+    // Check if a fund entry for this sub+month already exists (safety check)
+    const alreadyLogged = data.fund.some(f => f.autoSubId === sub.id && f.month === dueMk);
+    if (alreadyLogged) {
+      // Just bump the date and mark deducted
+      const nextDue = addMonths(sub.due, freqMonths(sub.freq || 'monthly'));
+      await updateEntry('subs', sub.id, { due: nextDue, lastDeductedMonth: thisMk });
+      continue;
+    }
+
+    // Add fund deduction entry
+    await addEntry('fund', {
+      name: sub.name,
+      amount,
+      autoSubId: sub.id,
+      isAuto: true,
+      date: sub.due,
+      month: dueMk,
+      note: `Auto-deducted (${freqLbl(sub.freq || 'monthly')} · $${sub.amount.toFixed(2)} total)`
+    });
+
+    // Bump due date forward by one frequency period
+    const nextDue = addMonths(sub.due, freqMonths(sub.freq || 'monthly'));
+    await updateEntry('subs', sub.id, { due: nextDue, lastDeductedMonth: thisMk });
+
+    deductedNames.push(sub.name);
+  }
+
+  if (deductedNames.length > 0) {
+    showToast(`✅ Auto-deducted: ${deductedNames.join(', ')}`);
+  }
+}
+
+// ─────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────
+function mk() { return `${vY}-${String(vM+1).padStart(2,'0')}`; }
+function fmt(n) { return '$' + Math.abs(n).toFixed(2); }
+function esc(s) { const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+function defaultDate() {
+  const day = Math.min(nowDate.getDate(), new Date(vY, vM+1, 0).getDate());
+  return `${vY}-${String(vM+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+}
+function daysUntil(ds) {
+  if (!ds) return null;
+  const due = new Date(ds + 'T00:00:00'), today = new Date(); today.setHours(0,0,0,0);
+  return Math.round((due - today) / 86400000);
+}
+function dueBadge(ds) {
+  if (!ds) return '';
+  const d = daysUntil(ds);
+  if (d < 0) return `<span class="badge b-danger">Overdue ${Math.abs(d)}d</span>`;
+  if (d === 0) return `<span class="badge b-warn">Due today</span>`;
+  if (d <= 7) return `<span class="badge b-warn">Due in ${d}d</span>`;
+  const p = ds.split('-');
+  return `<span class="badge b-ok">Due ${p[2]} ${MONTHS[+p[1]-1].slice(0,3)}</span>`;
+}
+function itemCls(ds) {
+  if (!ds) return 'item';
+  const d = daysUntil(ds);
+  return d < 0 ? 'item danger' : d <= 7 ? 'item warn' : 'item';
+}
+function freqLbl(f) { return {monthly:'Monthly','3months':'Every 3 mo.',yearly:'Yearly'}[f]||f; }
+function srcLbl(s) { return {job:'Job',freelance:'Freelance',gift:'Gift',other:'Other'}[s]||s; }
+
+function showToast(msg, duration=4000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ─────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────
+function render() {
+  const key = mk();
+  document.getElementById('monthLabel').textContent = `${MONTHS[vM]} ${vY}`;
+  document.getElementById('headerSub').textContent = `Tracking savings for ${MONTHS[vM]} ${vY}`;
+
+  const inc = data.income.filter(x => x.month === key);
+  const groc = data.groceries.filter(x => x.month === key);
+  const fundItems = data.fund.filter(x => x.month === key);
+
+  const totalIn = inc.reduce((s,x) => s + x.amount, 0);
+  // Subscriptions: show full cost (already deducted month by month from fund, which counts in totalOut)
+  // We don't double-count: the fund entries represent actual subscription payments
+  // so we only add non-auto fund entries plus groc to avoid double count
+  const subCostDisplay = data.subs.reduce((s,x) => {
+    // For display in subscriptions section only — not double counted in totalOut
+    return s;
+  }, 0);
+  const grocCost = groc.reduce((s,x) => s + x.amount, 0);
+  const fundCost = fundItems.reduce((s,x) => s + x.amount, 0);
+  const totalOut = grocCost + fundCost;
+  const saved = totalIn - totalOut;
+  const rate = totalIn > 0 ? Math.max(0, saved / totalIn * 100) : 0;
+  const rateR = Math.round(rate);
+
+  document.getElementById('statIn').textContent = fmt(totalIn);
+  document.getElementById('statOut').textContent = fmt(totalOut);
+  document.getElementById('statSaved').textContent = (saved<0?'-':'') + fmt(saved);
+  document.getElementById('statSaved').className = 'stat-val ' + (saved>=0?'c-blue':'c-red');
+  const left = totalIn - totalOut;
+  const leftEl = document.getElementById('statLeft');
+  leftEl.textContent = (left<0?'-':'') + fmt(left);
+  leftEl.className = 'stat-val ' + (left>=0?'c-green':'c-red');
+
+  // Savings rate bar
+  const rateEl = document.getElementById('savingsRate');
+  const barFill = document.getElementById('barFill');
+  const caption = document.getElementById('savingsCaption');
+  if (totalIn > 0) {
+    rateEl.textContent = rateR + '%';
+    rateEl.className = 'savings-rate' + (rateR < 20 ? ' bad' : '');
+    barFill.style.width = Math.min(100, rate) + '%';
+    barFill.style.background = rate>=50?'var(--green)':rate>=20?'var(--blue)':'var(--amber)';
+    const msg = rate>=70?'🔥 Incredible — keep stacking':rate>=50?'💪 Great discipline':rate>=30?'👍 Solid — push it higher':rate>=10?'📈 Good start, cut more':'⚠️ Spending more than saving';
+    caption.textContent = `Keeping ${rateR}% of what you earn. ${msg}`;
+  } else {
+    rateEl.textContent = '—';
+    rateEl.className = 'savings-rate';
+    barFill.style.width = '0%';
+    caption.textContent = 'Add your income to see your savings rate';
+  }
+
+  // Emergency fund
+  const fundUsed = fundItems.reduce((s,x) => s+x.amount, 0);
+  const fundLeft = FUND_TOTAL - fundUsed;
+  const fundPct = Math.min(100, (fundUsed / FUND_TOTAL) * 100);
+  document.getElementById('fundUsed').textContent = fmt(fundUsed);
+  document.getElementById('fundLeft').textContent = (fundLeft<0?'-':'') + fmt(fundLeft);
+  document.getElementById('fundLeft').className = 'fund-stat-val ' + (fundLeft>=0?'c-green':'c-red');
+  const fBar = document.getElementById('fundBarFill');
+  fBar.style.width = fundPct + '%';
+  fBar.style.background = fundPct>=90?'var(--red)':fundPct>=60?'var(--amber)':'var(--green)';
+
+  document.getElementById('fundItems').innerHTML = fundItems.length
+    ? fundItems.map(x => `
+        <div class="fund-item">
+          <div class="fund-item-icon">${x.isAuto?'🔄':'🛡️'}</div>
+          <div class="fund-item-body">
+            <div class="fund-item-name">${esc(x.name)}${x.isAuto?'<span class="auto-tag">AUTO</span>':''}</div>
+            <div class="fund-item-meta">${x.note ? esc(x.note) : ''}${x.date?' · '+x.date.slice(5).replace('-','/'):''}  </div>
+          </div>
+          <div class="fund-item-amount c-red">-${fmt(x.amount)}</div>
+          ${x.isAuto ? '' : `<button class="fund-del" data-col="fund" data-id="${x.id}">×</button>`}
+        </div>`).join('')
+    : '<div class="fund-empty">Nothing used this month</div>';
+
+  // Income
+  document.getElementById('incomeList').innerHTML = inc.length
+    ? inc.map(x => `
+        <div class="item">
+          <div class="item-icon ig">💰</div>
+          <div class="item-body"><div class="item-name">${esc(x.name)}</div>
+          <div class="item-sub">${srcLbl(x.source)}${x.date?' · '+x.date.slice(5).replace('-','/'):''}  </div></div>
+          <div class="item-right"><div class="item-amount c-green">+${fmt(x.amount)}</div>
+          <button class="del-btn" data-col="income" data-id="${x.id}">×</button></div>
+        </div>`).join('')
+    : '<div class="empty">No income logged this month</div>';
+
+  // Subscriptions — show all subs with their next due date and monthly cost
+  document.getElementById('subList').innerHTML = data.subs.length
+    ? data.subs.map(x => {
+        const moCost = monthlyDeduction(x);
+        const isMulti = (x.freq==='3months'||x.freq==='yearly');
+        return `<div class="${itemCls(x.due)}">
+          <div class="item-icon ip">🔄</div>
+          <div class="item-body">
+            <div class="item-name">${esc(x.name)}${x.note?` <span style="color:var(--t3);font-size:13px;">· ${esc(x.note)}</span>`:''}  </div>
+            <div class="item-sub">${freqLbl(x.freq)} ${dueBadge(x.due)}${isMulti?`<span style="color:var(--t3)">$${moCost.toFixed(2)}/mo from fund</span>`:''}</div>
+          </div>
+          <div class="item-right">
+            <div>
+              <div class="item-amount">${fmt(x.amount)}</div>
+              ${isMulti?`<div style="font-size:11px;color:var(--t3);text-align:right">per ${x.freq==='3months'?'3 mo':'year'}</div>`:''}
+            </div>
+            <button class="del-btn" data-col="subs" data-id="${x.id}">×</button>
+          </div>
+        </div>`;
+      }).join('')
+    : '<div class="empty">No subscriptions added yet</div>';
+
+  // Groceries
+  document.getElementById('grocList').innerHTML = groc.length
+    ? groc.map(x => `
+        <div class="item">
+          <div class="item-icon ib">🛒</div>
+          <div class="item-body"><div class="item-name">${esc(x.name)}</div>
+          <div class="item-sub">${x.store?esc(x.store)+(x.date?' · ':''):''}${x.date?x.date.slice(5).replace('-','/'):''}  </div></div>
+          <div class="item-right"><div class="item-amount">${fmt(x.amount)}</div>
+          <button class="del-btn" data-col="groceries" data-id="${x.id}">×</button></div>
+        </div>`).join('')
+    : '<div class="empty">No grocery trips this month</div>';
+}
+
+// ─────────────────────────────────────────
+// DELETE DELEGATION
+// ─────────────────────────────────────────
+['incomeList','subList','grocList','fundItems'].forEach(id => {
+  document.getElementById(id).addEventListener('click', e => {
+    const btn = e.target.closest('[data-col]');
+    if (btn) delEntry(btn.dataset.col, btn.dataset.id);
+  });
+});
+
+// ─────────────────────────────────────────
+// MONTH NAV
+// ─────────────────────────────────────────
+document.getElementById('prevMonth').onclick = () => { vM--; if(vM<0){vM=11;vY--;} render(); };
+document.getElementById('nextMonth').onclick = () => { vM++; if(vM>11){vM=0;vY++;} render(); };
+
+// ─────────────────────────────────────────
+// USER MENU
+// ─────────────────────────────────────────
+document.getElementById('avatarBtn').onclick = () => document.getElementById('userMenu').classList.toggle('open');
+function closeMenu() { document.getElementById('userMenu').classList.remove('open'); }
+document.addEventListener('click', e => { if (!e.target.closest('#userMenu') && !e.target.closest('#avatarBtn')) closeMenu(); });
+
+// ─────────────────────────────────────────
+// MODAL
+// ─────────────────────────────────────────
+document.getElementById('freqRow').addEventListener('click', e => {
+  const btn = e.target.closest('.freq-btn');
+  if (!btn) return;
+  selFreq = btn.dataset.freq;
+  document.querySelectorAll('.freq-btn').forEach(b => b.classList.toggle('active', b===btn));
+});
+
+function openModal(type) {
+  modalType = type;
+  selFreq = 'monthly';
+  document.querySelectorAll('.freq-btn').forEach((b,i) => b.classList.toggle('active', i===0));
+  ['fName','fNote','fStore'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fAmount').value = '';
+  document.getElementById('fDue').value = '';
+  document.getElementById('fIncomeDate').value = defaultDate();
+  document.getElementById('fGrocDate').value = defaultDate();
+  document.getElementById('fFundDate').value = defaultDate();
+  ['incomeBlock','subBlock','grocBlock','fundBlock'].forEach(id => document.getElementById(id).style.display = 'none');
+  const blockMap = {income:'incomeBlock',sub:'subBlock',grocery:'grocBlock',fund:'fundBlock'};
+  document.getElementById(blockMap[type]).style.display = 'block';
+  const titles = {income:'Log money in',sub:'Add subscription',grocery:'Log grocery trip',fund:'Log emergency spend'};
+  const placeholders = {income:'e.g. Paycheck, tips',sub:'e.g. Gym membership',grocery:'e.g. Weekly groceries',fund:'e.g. New phone charger'};
+  const subs = {income:'',sub:'Cost comes out of your emergency fund monthly',grocery:'',fund:'Emergency & one-off purchases only'};
+  document.getElementById('sheetTitle').textContent = titles[type];
+  document.getElementById('fName').placeholder = placeholders[type];
+  const subEl = document.getElementById('sheetSub');
+  if (subs[type]) { subEl.textContent = subs[type]; subEl.style.display = 'block'; }
+  else { subEl.style.display = 'none'; }
+  document.getElementById('overlay').classList.add('open');
+  setTimeout(() => document.getElementById('fName').focus(), 120);
+}
+
+function closeModal() { document.getElementById('overlay').classList.remove('open'); }
+
+document.getElementById('addIncome').onclick = () => openModal('income');
+document.getElementById('addSub').onclick = () => openModal('sub');
+document.getElementById('addGrocery').onclick = () => openModal('grocery');
+document.getElementById('addFundBtn').onclick = () => openModal('fund');
+document.getElementById('cancelBtn').onclick = closeModal;
+document.getElementById('overlay').onclick = e => { if (e.target.classList.contains('overlay')) closeModal(); };
+
+document.getElementById('saveBtn').onclick = async () => {
+  const name = document.getElementById('fName').value.trim();
+  const amount = parseFloat(document.getElementById('fAmount').value);
+  if (!name) { alert('Please enter a name.'); return; }
+  if (!amount || amount <= 0) { alert('Please enter a valid amount.'); return; }
+
+  if (modalType === 'income') {
+    const date = document.getElementById('fIncomeDate').value;
+    await addEntry('income', { name, amount, source: document.getElementById('fSource').value, date, month: date?date.slice(0,7):mk() });
+
+  } else if (modalType === 'sub') {
+    if (!document.getElementById('fDue').value) { alert('Please set a due date for this subscription.'); return; }
+    await addEntry('subs', {
+      name, amount, freq: selFreq,
+      due: document.getElementById('fDue').value,
+      note: document.getElementById('fNote').value.trim(),
+      lastDeductedMonth: ''
+    });
+
+  } else if (modalType === 'grocery') {
+    const date = document.getElementById('fGrocDate').value;
+    await addEntry('groceries', { name, amount, store: document.getElementById('fStore').value.trim(), date, month: date?date.slice(0,7):mk() });
+
+  } else if (modalType === 'fund') {
+    const date = document.getElementById('fFundDate').value;
+    const month = date ? date.slice(0,7) : mk();
+    const usedThisMonth = data.fund.filter(x => x.month === month).reduce((s,x) => s+x.amount, 0);
+    if (usedThisMonth + amount > FUND_TOTAL) {
+      const over = (usedThisMonth + amount - FUND_TOTAL).toFixed(2);
+      if (!confirm(`This will exceed your $150 emergency fund by $${over}.\n\nRemember: this fund is for genuine emergencies only. Continue?`)) return;
+    }
+    await addEntry('fund', { name, amount, isAuto: false, date, month, note: '' });
+  }
+  closeModal();
+};
+
+function freqLbl(f) { return {monthly:'Monthly','3months':'Every 3 mo.',yearly:'Yearly'}[f]||f; }
+</script>
+</body>
+</html>
